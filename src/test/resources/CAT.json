@@ -1,0 +1,25 @@
+{
+  "cat": {
+    "name": "Whiskers",
+    "age": 3,
+    "breed": "British Shorthair",
+    "color": "grey marble",
+    "weight": 5.2,
+    "temperament": ["playful", "independent", "affectionate"],
+    "favorite_food": ["salmon", "cottage cheese", "premium cat food"],
+    "features": {
+      "eye_color": "amber",
+      "has_tail": true,
+      "neutered": false
+    },
+    "daily_routine": {
+      "morning": "breakfast and playing with ball",
+      "afternoon": "sleeping on the windowsill",
+      "evening": "active games and dinner"
+    },
+    "health": {
+      "vaccinated": true,
+      "chronic_diseases": "none"
+    }
+  }
+}
