@@ -12,9 +12,24 @@ repositories {
 dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1',
             'org.slf4j:slf4j-simple:2.0.7',
-            'com.codeborne:selenide:7.2.0'
+            'com.codeborne:selenide:7.2.0',
+            'org.assertj:assertj-core:3.24.2',
+            'com.github.junrar:junrar:7.5.4',
+            'org.apache.poi:poi-ooxml:5.4.0',
+            'org.apache.pdfbox:pdfbox:2.0.29',
+            'com.opencsv:opencsv:5.8',
+            'commons-io:commons-io:2.15.0',
+            'com.fasterxml.jackson.core:jackson-core:2.13.1',
+            'com.fasterxml.jackson.core:jackson-databind:2.13.1'
 }
 
 test {
     useJUnitPlatform()
+    testLogging {
+        events "passed", "skipped", "failed"
+        showStandardStreams = true
+    }
+
+    systemProperty "file.encoding", "UTF-8"
+    systemProperty "selenide.headless", "true"
 }
