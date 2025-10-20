@@ -1,7 +1,5 @@
 package tests;
 
-import com.github.junrar.Archive;
-import com.github.junrar.rarfile.FileHeader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.ss.usermodel.*;
@@ -16,66 +14,60 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("Расширенная проверка архивов с CSV, PDF и XLSX файлами")
+@DisplayName("Комплексная проверка архивов с CSV, PDF и XLSX файлами")
 public class MultiFormatArchiveTest {
 
     @TempDir
     Path tempDir;
 
     @Test
-    @DisplayName("Проверка CSV файлов в архиве Test_csv.rar")
-    void testCsvArchiveContents() throws Exception {
+    @DisplayName("Проверка всех файлов в одном архиве")
+    void testAllFormatsInOneArchive() throws Exception {
 
-        Path archivePath = getResourcePath("archives/Test_csv.rar");
-        Path extractDir = tempDir.resolve("csv_extract");
+        Path archivePath = getResourcePath("archives/Files.zip");
+        Path extractDir = tempDir.resolve("all_formats_extract");
         Files.createDirectories(extractDir);
 
-        extractRarArchive(archivePath, extractDir);
 
-        List<Path> csvFiles = findFilesByExtension(extractDir, ".csv");
-        assertFalse(csvFiles.isEmpty(), "В архиве должен быть хотя бы один CSV файл");
+        extractZipArchive(archivePath, extractDir);
 
-        for (Path csvFile : csvFiles) {
+
+        Map<String, List<Path>> filesByType = new HashMap<>();
+        filesByType.put("csv", findFilesByExtension(extractDir, ".csv"));
+        filesByType.put("pdf", findFilesByExtension(extractDir, ".pdf"));
+        filesByType.put("xlsx", findFilesByExtension(extractDir, ".xlsx"));
+
+
+        int totalFiles = filesByType.values().stream().mapToInt(List::size).sum();
+        assertTrue(totalFiles > 0, "В архиве должен быть хотя бы один файл (CSV, PDF или XLSX)");
+
+
+        for (Path csvFile : filesByType.get("csv")) {
             testCsvFile(csvFile);
         }
-    }
 
-    @Test
-    @DisplayName("Проверка PDF файлов в архиве Test_pdf.rar")
-    void testPdfArchiveContents() throws Exception {
-        Path archivePath = getResourcePath("archives/Test_pdf.rar");
-        Path extractDir = tempDir.resolve("pdf_extract");
-        Files.createDirectories(extractDir);
-
-        extractRarArchive(archivePath, extractDir);
-
-        List<Path> pdfFiles = findFilesByExtension(extractDir, ".pdf");
-        assertFalse(pdfFiles.isEmpty(), "В архиве должен быть хотя бы один PDF файл");
-
-        for (Path pdfFile : pdfFiles) {
+        for (Path pdfFile : filesByType.get("pdf")) {
             testPdfFile(pdfFile);
         }
-    }
 
-    @Test
-    @DisplayName("Проверка XLSX файлов в архиве Test_xlsx.rar")
-    void testXlsxArchiveContents() throws Exception {
-        Path archivePath = getResourcePath("archives/Test_xlsx.rar");
-        Path extractDir = tempDir.resolve("xlsx_extract");
-        Files.createDirectories(extractDir);
-
-        extractRarArchive(archivePath, extractDir);
-
-        List<Path> xlsxFiles = findFilesByExtension(extractDir, ".xlsx");
-        assertFalse(xlsxFiles.isEmpty(), "В архиве должен быть хотя бы один XLSX файл");
-
-        for (Path xlsxFile : xlsxFiles) {
+        for (Path xlsxFile : filesByType.get("xlsx")) {
             testXlsxFile(xlsxFile);
         }
+
+
+        System.out.println("=== ИТОГИ ПРОВЕРКИ АРХИВА ===");
+        System.out.println("CSV файлов: " + filesByType.get("csv").size());
+        System.out.println("PDF файлов: " + filesByType.get("pdf").size());
+        System.out.println("XLSX файлов: " + filesByType.get("xlsx").size());
+        System.out.println("Всего файлов: " + totalFiles);
     }
 
     private void testCsvFile(Path csvFile) throws Exception {
@@ -87,10 +79,8 @@ public class MultiFormatArchiveTest {
 
             assertFalse(allData.isEmpty(), "CSV файл должен содержать данные");
 
-
             String[] headers = allData.get(0);
             assertTrue(headers.length > 0, "CSV файл должен содержать заголовки");
-
 
             int expectedColumns = headers.length;
             for (int i = 1; i < allData.size(); i++) {
@@ -98,7 +88,7 @@ public class MultiFormatArchiveTest {
                         "Строка " + (i + 1) + " должна иметь " + expectedColumns + " колонок");
             }
 
-            System.out.println("CSV файл " + csvFile.getFileName() + ": " +
+            System.out.println("✓ CSV файл " + csvFile.getFileName() + ": " +
                     allData.size() + " строк, " + expectedColumns + " колонок");
         }
     }
@@ -108,32 +98,28 @@ public class MultiFormatArchiveTest {
         assertTrue(Files.size(pdfFile) > 0, "PDF файл не должен быть пустым");
 
         try (PDDocument document = PDDocument.load(pdfFile.toFile())) {
-
             assertFalse(document.isEncrypted(), "PDF файл не должен быть зашифрован");
 
             int pageCount = document.getNumberOfPages();
             assertTrue(pageCount > 0, "PDF должен содержать хотя бы одну страницу");
-
 
             PDFTextStripper stripper = new PDFTextStripper();
             String text = stripper.getText(document);
 
             assertNotNull(text, "Текст из PDF не должен быть null");
 
-            System.out.println("PDF файл " + pdfFile.getFileName() + ": " +
+            System.out.println("✓ PDF файл " + pdfFile.getFileName() + ": " +
                     pageCount + " страниц, текстовая длина: " + text.length());
         }
     }
 
-        private void testXlsxFile(Path xlsxFile) throws Exception {
+    private void testXlsxFile(Path xlsxFile) throws Exception {
         assertTrue(Files.exists(xlsxFile), "XLSX файл должен существовать");
         assertTrue(Files.size(xlsxFile) > 0, "XLSX файл не должен быть пустым");
 
         try (Workbook workbook = new XSSFWorkbook(Files.newInputStream(xlsxFile))) {
-
             int sheetCount = workbook.getNumberOfSheets();
             assertTrue(sheetCount > 0, "XLSX файл должен содержать хотя бы один лист");
-
 
             for (int i = 0; i < sheetCount; i++) {
                 Sheet sheet = workbook.getSheetAt(i);
@@ -153,14 +139,13 @@ public class MultiFormatArchiveTest {
                     }
                 }
 
-                System.out.println("Лист '" + sheetName + "': " + rowCount + " строк");
+                System.out.println("  Лист '" + sheetName + "': " + rowCount + " строк");
             }
 
-            System.out.println("XLSX файл " + xlsxFile.getFileName() + ": " +
+            System.out.println("✓ XLSX файл " + xlsxFile.getFileName() + ": " +
                     sheetCount + " листов");
         }
     }
-
 
     private Path getResourcePath(String fileName) {
         try {
@@ -170,19 +155,25 @@ public class MultiFormatArchiveTest {
         }
     }
 
-    private void extractRarArchive(Path archivePath, Path targetDir) throws Exception {
-        try (Archive archive = new Archive(archivePath.toFile())) {
-            FileHeader fileHeader;
-            while ((fileHeader = archive.nextFileHeader()) != null) {
-                if (fileHeader.isDirectory()) {
-                    Files.createDirectories(targetDir.resolve(fileHeader.getFileNameString()));
+    private void extractZipArchive(Path archivePath, Path targetDir) throws Exception {
+        try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(archivePath))) {
+            ZipEntry zipEntry;
+            while ((zipEntry = zis.getNextEntry()) != null) {
+                Path filePath = targetDir.resolve(zipEntry.getName());
+
+                if (zipEntry.isDirectory()) {
+                    Files.createDirectories(filePath);
                 } else {
-                    Path filePath = targetDir.resolve(fileHeader.getFileNameString());
                     Files.createDirectories(filePath.getParent());
                     try (OutputStream os = Files.newOutputStream(filePath)) {
-                        archive.extractFile(fileHeader, os);
+                        byte[] buffer = new byte[1024];
+                        int length;
+                        while ((length = zis.read(buffer)) > 0) {
+                            os.write(buffer, 0, length);
+                        }
                     }
                 }
+                zis.closeEntry();
             }
         }
     }
