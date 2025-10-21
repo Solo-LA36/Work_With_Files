@@ -1,115 +1,47 @@
 package tests;
 
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import com.opencsv.CSVReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.*;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("Комплексная проверка архивов с CSV, PDF и XLSX файлами")
-public class MultiFormatArchiveTest {
+@DisplayName("Проверка XLSX файлов в архиве")
+public class XlsxArchiveTest {
 
     @TempDir
     Path tempDir;
 
     @Test
-    @DisplayName("Проверка всех файлов в одном архиве")
-    void testAllFormatsInOneArchive() throws Exception {
-
+    @DisplayName("Проверка XLSX файлов в архиве")
+    void testXlsxFilesInArchive() throws Exception {
         Path archivePath = getResourcePath("archives/Files.zip");
-        Path extractDir = tempDir.resolve("all_formats_extract");
+        Path extractDir = tempDir.resolve("xlsx_extract");
         Files.createDirectories(extractDir);
-
 
         extractZipArchive(archivePath, extractDir);
 
-
-        Map<String, List<Path>> filesByType = new HashMap<>();
-        filesByType.put("csv", findFilesByExtension(extractDir, ".csv"));
-        filesByType.put("pdf", findFilesByExtension(extractDir, ".pdf"));
-        filesByType.put("xlsx", findFilesByExtension(extractDir, ".xlsx"));
+        List<Path> xlsxFiles = findFilesByExtension(extractDir, ".xlsx");
 
 
-        int totalFiles = filesByType.values().stream().mapToInt(List::size).sum();
-        assertTrue(totalFiles > 0, "В архиве должен быть хотя бы один файл (CSV, PDF или XLSX)");
+        assertFalse(xlsxFiles.isEmpty(), "В архиве должен быть хотя бы один XLSX файл");
 
+        System.out.println("Найдено XLSX файлов: " + xlsxFiles.size());
 
-        for (Path csvFile : filesByType.get("csv")) {
-            testCsvFile(csvFile);
-        }
-
-        for (Path pdfFile : filesByType.get("pdf")) {
-            testPdfFile(pdfFile);
-        }
-
-        for (Path xlsxFile : filesByType.get("xlsx")) {
+        for (Path xlsxFile : xlsxFiles) {
             testXlsxFile(xlsxFile);
-        }
-
-
-        System.out.println("=== ИТОГИ ПРОВЕРКИ АРХИВА ===");
-        System.out.println("CSV файлов: " + filesByType.get("csv").size());
-        System.out.println("PDF файлов: " + filesByType.get("pdf").size());
-        System.out.println("XLSX файлов: " + filesByType.get("xlsx").size());
-        System.out.println("Всего файлов: " + totalFiles);
-    }
-
-    private void testCsvFile(Path csvFile) throws Exception {
-        assertTrue(Files.exists(csvFile), "CSV файл должен существовать");
-        assertTrue(Files.size(csvFile) > 0, "CSV файл не должен быть пустым");
-
-        try (CSVReader reader = new CSVReader(new FileReader(csvFile.toFile()))) {
-            List<String[]> allData = reader.readAll();
-
-            assertFalse(allData.isEmpty(), "CSV файл должен содержать данные");
-
-            String[] headers = allData.get(0);
-            assertTrue(headers.length > 0, "CSV файл должен содержать заголовки");
-
-            int expectedColumns = headers.length;
-            for (int i = 1; i < allData.size(); i++) {
-                assertEquals(expectedColumns, allData.get(i).length,
-                        "Строка " + (i + 1) + " должна иметь " + expectedColumns + " колонок");
-            }
-
-            System.out.println("✓ CSV файл " + csvFile.getFileName() + ": " +
-                    allData.size() + " строк, " + expectedColumns + " колонок");
-        }
-    }
-
-    private void testPdfFile(Path pdfFile) throws Exception {
-        assertTrue(Files.exists(pdfFile), "PDF файл должен существовать");
-        assertTrue(Files.size(pdfFile) > 0, "PDF файл не должен быть пустым");
-
-        try (PDDocument document = PDDocument.load(pdfFile.toFile())) {
-            assertFalse(document.isEncrypted(), "PDF файл не должен быть зашифрован");
-
-            int pageCount = document.getNumberOfPages();
-            assertTrue(pageCount > 0, "PDF должен содержать хотя бы одну страницу");
-
-            PDFTextStripper stripper = new PDFTextStripper();
-            String text = stripper.getText(document);
-
-            assertNotNull(text, "Текст из PDF не должен быть null");
-
-            System.out.println("✓ PDF файл " + pdfFile.getFileName() + ": " +
-                    pageCount + " страниц, текстовая длина: " + text.length());
         }
     }
 
